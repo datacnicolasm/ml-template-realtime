@@ -1,0 +1,86 @@
+# Manifiesto del Databricks Asset Bundle: plantilla ML Real-Time de retención.
+bundle:
+  name: ml_template_realtime
+
+include:
+  - resources/*.yml
+
+variables:
+  env:
+    description: Entorno lógico de la plantilla (pt, qa o prod).
+    default: pt
+  model_name:
+    description: Nombre de tres niveles del modelo Real-Time en Unity Catalog.
+    default: mlops_pt.retencion.modelo_retencion_rt
+  model_version:
+    description: >
+      Versión numérica exigida por Model Serving. Debe resolverse desde el alias
+      (@Challenger o @Champion) antes de un deploy real. El default "1" solo
+      permite validar el manifiesto mientras el modelo aún no está registrado.
+    default: "1"
+  workload_size:
+    description: Tamaño de carga de trabajo del endpoint (Small, Medium o Large).
+    default: Small
+  scale_to_zero_enabled:
+    description: Si el endpoint puede escalar a cero. En prod debe permanecer en false.
+    default: "true"
+
+# El wheel se construye en el deploy y se instala en los jobs.
+artifacts:
+  ml_realtime:
+    type: whl
+    path: .
+    # python3 evita el fallo de deploy en WSL/Ubuntu, donde no existe el binario python.
+    build: python3 -m build --wheel
+
+sync:
+  include:
+    - config/**
+    - src/**
+    - notebooks/**
+    - scripts/**
+  exclude:
+    - .venv/**
+    - .git/**
+    - dist/**
+    - build/**
+    - .pytest_cache/**
+    - .databricks/**
+    - "**/__pycache__/**"
+    - "**/*.egg-info/**"
+
+targets:
+  pt:
+    default: true
+    mode: development
+    workspace:
+      host: https://adb-7405607081540995.15.azuredatabricks.net
+    variables:
+      env: pt
+      model_name: mlops_pt.retencion.modelo_retencion_rt
+      workload_size: Small
+      scale_to_zero_enabled: "true"
+
+  qa:
+    mode: production
+    workspace:
+      host: https://adb-7405613046098113.13.azuredatabricks.net
+      # Production exige root_path explícito para desplegar una sola copia del bundle.
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      env: qa
+      model_name: mlops_qa.retencion.modelo_retencion_rt
+      workload_size: Small
+      scale_to_zero_enabled: "true"
+
+  prod:
+    mode: production
+    workspace:
+      host: https://adb-7405610293655697.17.azuredatabricks.net
+      # Production exige root_path explícito para desplegar una sola copia del bundle.
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      env: prod
+      model_name: mlops_prod.retencion.modelo_retencion_rt
+      workload_size: Small
+      scale_to_zero_enabled: "false"

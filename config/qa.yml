@@ -1,0 +1,81 @@
+# Configuración del entorno QA.
+# base_afiliados y features_afiliados se comparten con ml-template-batch.
+
+environment: qa
+domain: retencion
+template_version: "0.1.0"
+serving_mode: realtime
+
+catalog: mlops_qa
+schema: retencion
+
+input_table: mlops_qa.retencion.base_afiliados
+features_table: mlops_qa.retencion.features_afiliados
+
+model_name: mlops_qa.retencion.modelo_retencion_rt
+model_alias: Challenger
+experiment_name: /Shared/mlops/retencion/modelo_retencion_rt_qa
+endpoint_name: ml-retencion-rt-qa
+
+id_column: id_afiliado
+target_column: ind_retiro
+high_risk_fund_value: mayor_riesgo
+write_mode: overwrite
+
+required_columns:
+  - id_afiliado
+  - edad
+  - antiguedad_meses
+  - tipo_fondo
+  - saldo_acumulado_cop
+  - frecuencia_aportes_12m
+  - canales_digitales_activos
+  - solicitudes_servicio_6m
+  - ind_retiro
+
+numeric_features:
+  - edad
+  - antiguedad_meses
+  - saldo_acumulado_cop
+  - frecuencia_aportes_12m
+  - canales_digitales_activos
+  - solicitudes_servicio_6m
+
+categorical_features:
+  - tipo_fondo
+
+numeric_feature_columns:
+  - edad
+  - antiguedad_meses
+  - saldo_acumulado_cop
+  - frecuencia_aportes_12m
+  - canales_digitales_activos
+  - solicitudes_servicio_6m
+
+categorical_columns:
+  - tipo_fondo
+
+derived_feature_columns:
+  - tasa_solicitudes_mensual
+  - aportes_por_mes_antiguedad
+  - es_fondo_mayor_riesgo
+  - saldo_por_edad
+
+null_handling:
+  numeric_strategy: median
+  categorical_fill_value: desconocido
+  drop_rows_without_target: true
+
+hyperparameters:
+  n_estimators: 100
+  max_depth: 6
+  random_state: 42
+
+training:
+  test_size: 0.2
+  random_state: 42
+
+serving:
+  workload_size: Small
+  scale_to_zero_enabled: true
+  workload_type: CPU

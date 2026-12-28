@@ -1,0 +1,20 @@
+# Job de entrenamiento Real-Time del modelo de retención.
+# El workspace solo admite compute serverless: no se declaran job clusters clásicos.
+resources:
+  jobs:
+    ml_retencion_rt_training:
+      name: ml-retencion-rt-training-${bundle.target}
+      environments:
+        - environment_key: ml_realtime_env
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/ml_realtime-0.1.0-py3-none-any.whl
+              - pyyaml>=6.0
+      tasks:
+        - task_key: train_retencion_rt
+          environment_key: ml_realtime_env
+          notebook_task:
+            notebook_path: ../notebooks/02_orquestador_realtime.py
+            base_parameters:
+              env: ${var.env}

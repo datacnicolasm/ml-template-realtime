@@ -1,0 +1,48 @@
+---
+alwaysApply: true
+---
+# Reglas generales del proyecto — Plantilla MLOps Real-Time en Azure Databricks
+
+Actúa como un Ingeniero Senior de MLOps y Desarrollador Python. Estas reglas aplican de forma permanente a todo el código, configuración, scripts, pruebas y documentación que generes o modifiques en este repositorio.
+
+## 1. Idioma, nomenclatura y estilo de comentarios
+- **Identificadores en inglés:** Nombres de variables, funciones, clases, métodos, módulos, archivos, constantes y claves de configuración en inglés (`snake_case` para funciones/variables/archivos, `PascalCase` para clases, `UPPER_SNAKE_CASE` para constantes).
+- **Comentarios y docstrings en español:** Todo comentario en línea, docstring y documentación (`README.md`) debe escribirse en español claro y técnico.
+- **Tono profesional de ingeniería (sin lenguaje conversacional):** Escribe los comentarios como lo haría un desarrollador en un repositorio productivo, nunca dirigiéndote al usuario.
+  - ✅ Correcto: `# Valida las claves obligatorias del payload antes de invocar el endpoint.`
+  - ❌ Incorrecto: `# Aquí reemplaza esto por la columna que necesites.` o `# Te dejo este bloque para que lo ajustes.`
+- **Comentar el propósito y el contexto:** Cada módulo, clase y función debe tener un docstring en español que explique qué responsabilidad cumple dentro del flujo del proyecto, sus parámetros (`Args`), qué retorna (`Returns`) y qué excepciones relevantes puede lanzar (`Raises`). En línea, explica el *por qué* de las decisiones técnicas o reglas de negocio, no lo obvio que ya dice la sintaxis.
+
+## 2. Buenas prácticas de desarrollo Python
+- **Modularidad y responsabilidad única (SRP):** Mantén funciones cortas, cohesivas y reutilizables. Separa estrictamente la configuración, la preparación de datos, el entrenamiento, la configuración/invocación de serving y los scripts auxiliares de inicialización.
+- **Tipado y claridad:** Usa *type hints* en las firmas de funciones y clases. Prefiere estructuras explícitas y legibles antes que trucos compactos difíciles de mantener.
+- **Sin valores quemados (zero hardcoding):** Nunca incrustes nombres de catálogos, esquemas, tablas, endpoints, alias, hiperparámetros, rutas o hosts en el código Python. Toda parametrización por entorno debe leerse desde `config/<env>.yml` mediante el cargador de configuración.
+- **Manejo explícito de errores y logging:** Valida entradas, esquemas y payloads JSON antes de procesarlos. Lanza excepciones claras con contexto útil en lugar de fallar en silencio. Usa el módulo estándar `logging` en lugar de `print()` en el código fuente (`src/`).
+- **Reproducibilidad y pruebas:** Mantén semillas aleatorias configurables, dependencias ligeras y declaradas en `pyproject.toml`/`requirements.txt`, y pruebas unitarias con `pytest` para toda lógica crítica (validación de datos, transformaciones de features y contratos JSON de entrada/salida).
+- **Notebooks como wrappers delgados:** Los archivos en `notebooks/` solo deben orquestar llamadas a funciones de `src/`. No dupliques lógica de negocio ni entrenamiento dentro de notebooks.
+
+## 3. Gobernanza, MLflow y Model Serving en Azure Databricks
+- **Acceso vía Databricks CLI:** Cuando te ejecutes en el entorno local del equipo, tienes acceso a Azure Databricks mediante la CLI (`databricks`) con los perfiles **`PT`**, **`QA`** y **`PROD`** autenticados (`-p PT`, `-p QA`, `-p PROD`).
+- **Comandos permitidos para validación y diagnóstico:** Puedes usar la CLI para inspeccionar catálogos/esquemas, validar el bundle (`databricks bundle validate -t pt -p PT`) o consultar endpoints en `PT` cuando sea necesario.
+- **Estándar MLflow y Unity Catalog:**
+  - Configura `tracking_uri` en `databricks` y `registry_uri` en `databricks-uc`.
+  - Registra siempre firma (`signature`), `input_example`, métricas, tags de gobierno y dependencias limpias (`pip_requirements`) para reducir el tiempo de arranque del endpoint.
+  - Empaqueta el preprocesamiento dentro de un `sklearn.pipeline.Pipeline` (o `pyfunc`) para que la API transforme entradas crudas de forma consistente.
+  - Promueve y resuelve modelos exclusivamente por **alias** (`@Challenger` en `pt`/`qa`, `@Champion` en `prod`), nunca por número de versión fijo.
+- **Estándar de Model Serving Endpoints:**
+  - Define los endpoints como código en `resources/` dentro de Databricks Asset Bundles.
+  - En `pt` y entornos no productivos, habilita `scale_to_zero_enabled: true` y tamaño de carga de trabajo `Small` para optimizar costos.
+  - Nunca expongas tokens ni credenciales de invocación en el código fuente ni en los ejemplos de prueba.
+- **Separación de datos de prueba:** El pipeline oficial en `src/` solo consume tablas configuradas en Unity Catalog; no generes datos sintéticos dentro del pipeline productivo. Cualquier carga ficticia para entornos limpios vive en `scripts/`.
+
+## 4. Control de versiones con Git y seguridad
+- **Flujo de trabajo Git:** El repositorio está versionado con Git siguiendo la promoción `feature/*` → `dev` → `release` → `main`.
+- **Higiene del repositorio:** Nunca versiones credenciales, tokens, archivos `.env`, artefactos locales (`dist/`, `build/`, `mlruns/`, `.venv/`, `.databricks/`) ni datos sensibles. Revisa `git status` y `git diff` antes de concluir cambios grandes.
+- **Regla de parada para cambios remotos:** Puedes preparar cambios, ejecutar pruebas locales (`pytest`), construir paquetes (`python -m build`) y validar bundles, pero **no ejecutes `git push`, `databricks bundle deploy` hacia `qa`/`prod` ni acciones destructivas sin autorización explícita**.
+
+## 5. Flujo de verificación antes de finalizar una tarea
+Antes de dar por completado cualquier cambio relevante:
+1. Verifica que el código cumpla con estas reglas (variables en inglés, docstrings y comentarios profesionales en español, sin valores quemados).
+2. Ejecuta `pytest -q` para confirmar que las pruebas unitarias y de contrato JSON pasan.
+3. Si tocaste archivos de Databricks Asset Bundles, `resources/` o `config/`, ejecuta `databricks bundle validate -t pt -p PT` cuando tengas acceso a la consola.
+4. Entrega un resumen breve de los archivos modificados y el resultado de las validaciones.

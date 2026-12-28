@@ -1,0 +1,27 @@
+# Model Serving Endpoint del modelo de retención Real-Time.
+# entity_version es numérica porque Model Serving no acepta alias; la versión
+# se resuelve desde @Challenger o @Champion antes del deploy.
+# No sobrescribir served_entities dentro de un target: Databricks las concatena.
+resources:
+  model_serving_endpoints:
+    ml_retencion_rt_endpoint:
+      name: ml-retencion-rt-${bundle.target}
+      config:
+        served_entities:
+          - name: modelo-retencion-rt
+            entity_name: ${var.model_name}
+            entity_version: ${var.model_version}
+            workload_size: ${var.workload_size}
+            scale_to_zero_enabled: ${var.scale_to_zero_enabled}
+            workload_type: CPU
+        traffic_config:
+          routes:
+            - served_entity_name: modelo-retencion-rt
+              traffic_percentage: 100
+      tags:
+        - key: domain
+          value: retencion
+        - key: serving_mode
+          value: realtime
+        - key: template
+          value: ml-template-realtime
